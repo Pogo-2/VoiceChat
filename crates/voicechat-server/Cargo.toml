@@ -1,0 +1,15 @@
+[package]
+name = "voicechat-server"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "voicechat-server"
+path = "src/main.rs"
+
+[dependencies]
+voicechat-core = { path = "../voicechat-core" }
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+anyhow = "1"
