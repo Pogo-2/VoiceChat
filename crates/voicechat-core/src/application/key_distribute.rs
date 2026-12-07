@@ -57,7 +57,7 @@ impl KeyDistributeUseCase {
         for peer in &peers {
             let sealed = self
                 .keystore
-                .seal_sender_secret(&peer.x25519_pub, secret)?;
+                .seal_sender_secret(&peer.x25519_pub, &peer.mlkem_pub, secret)?;
             sealed_keys.push(SealedKeyEntry {
                 recipient_id: peer.peer_id,
                 recipient_x25519_fingerprint: peer.x25519_pub.0[..8].to_vec(),

@@ -49,3 +49,6 @@ audiopus = "0.2"
 
 # Lock-free SPSC ring buffer (bridge cpal callbacks <-> async tasks)
 ringbuf = "0.4"
+# Crypto - post-quantum key encapsulation (ML-KEM-768, FIPS 203), combined with
+# X25519 for a hybrid key exchange when sealing sender keys
+ml-kem = { version = "0.3", features = ["getrandom"] }

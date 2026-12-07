@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::identity::{
-    Ed25519PublicKey, PeerId, PeerInfo, RoomId, SenderKeyId, X25519PublicKey,
+    Ed25519PublicKey, MlKemPublicKey, PeerId, PeerInfo, RoomId, SenderKeyId, X25519PublicKey,
 };
 
 // ---------------------------------------------------------------------------
@@ -42,6 +42,7 @@ pub enum ControlMsg {
         room_id: RoomId,
         display_name: String,
         x25519_pub: X25519PublicKey,
+        mlkem_pub: MlKemPublicKey,
         ed25519_pub: Ed25519PublicKey,
     },
     PeerList {
