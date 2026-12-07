@@ -1,0 +1,38 @@
+# Build and test on every push to master and every pull request.
+#
+# Formatting and clippy aren't enforced yet: the existing code has a few
+# lints to clean up first. Clippy runs and reports them, without failing.
+#
+# Covers the core library and the relay server. The Tauri desktop app is
+# left out: building it on Linux needs WebKitGTK and the web UI, and its
+# logic lives in voicechat-core, which is tested here.
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      # cpal needs ALSA's headers on Linux; audiopus links libopus.
+      - name: Install system libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libopus-dev pkg-config
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Lint (reported, not enforced yet)
+        run: cargo clippy -p voicechat-core -p voicechat-server --all-targets
+        continue-on-error: true
+
+      - name: Test
+        run: cargo test -p voicechat-core -p voicechat-server
