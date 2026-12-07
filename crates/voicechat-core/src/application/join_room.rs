@@ -57,6 +57,7 @@ impl JoinRoomUseCase {
 
         // --- 2. Join room ---
         let x25519_pub = self.keystore.our_x25519_pub();
+        let mlkem_pub = self.keystore.our_mlkem_pub();
         let ed25519_pub = self.keystore.our_ed25519_pub();
 
         self.transport
@@ -64,6 +65,7 @@ impl JoinRoomUseCase {
                 room_id,
                 display_name: display_name.clone(),
                 x25519_pub,
+                mlkem_pub,
                 ed25519_pub,
             })
             .await?;

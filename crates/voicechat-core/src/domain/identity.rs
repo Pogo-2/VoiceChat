@@ -42,6 +42,13 @@ pub struct Ed25519PublicKey(pub [u8; 32]);
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct X25519PublicKey(pub [u8; 32]);
 
+/// An ML-KEM-768 encapsulation (public) key, 1184 bytes (FIPS 203).
+///
+/// Used together with the X25519 key for a hybrid, post-quantum key exchange
+/// when sealing sender keys: an attacker has to break both to read a call.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MlKemPublicKey(pub Vec<u8>);
+
 /// SHA-256 fingerprint of (Ed25519_pub || X25519_pub) — used for safety-number UI.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeyFingerprint(pub [u8; 32]);
@@ -56,6 +63,7 @@ pub struct PeerInfo {
     pub peer_id: PeerId,
     pub display_name: String,
     pub x25519_pub: X25519PublicKey,
+    pub mlkem_pub: MlKemPublicKey,
     pub ed25519_pub: Ed25519PublicKey,
 }
 

@@ -8,7 +8,7 @@ use bytes::Bytes;
 use crate::domain::control::ControlMsg;
 use crate::domain::identity::{
     Ed25519PublicKey, KeyFingerprint, PeerId, PeerInfo, SenderKeyId, SenderSecret,
-    X25519PublicKey,
+    MlKemPublicKey, X25519PublicKey,
 };
 use crate::domain::media::MediaHeader;
 
@@ -64,6 +64,8 @@ pub trait E2eeKeystore: Send + Sync {
     fn our_ed25519_pub(&self) -> Ed25519PublicKey;
     /// Our own X25519 public key.
     fn our_x25519_pub(&self) -> X25519PublicKey;
+    /// Our own ML-KEM-768 public (encapsulation) key.
+    fn our_mlkem_pub(&self) -> MlKemPublicKey;
     /// Compute fingerprint for a peer's public keys.
     fn fingerprint(
         &self,
@@ -76,10 +78,12 @@ pub trait E2eeKeystore: Send + Sync {
     /// Generate a fresh sender key, returning (id, secret).
     fn generate_sender_key(&self) -> (SenderKeyId, SenderSecret);
 
-    /// Seal (encrypt) a sender secret for a specific recipient's X25519 public key.
+    /// Seal (encrypt) a sender secret for one recipient, with a hybrid
+    /// X25519 + ML-KEM-768 key exchange to their public keys.
     fn seal_sender_secret(
         &self,
         recipient_x25519_pub: &X25519PublicKey,
+        recipient_mlkem_pub: &MlKemPublicKey,
         secret: &SenderSecret,
     ) -> anyhow::Result<Vec<u8>>;
 

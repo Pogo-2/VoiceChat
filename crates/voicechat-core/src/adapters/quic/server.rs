@@ -159,6 +159,7 @@ impl SfuServer {
                 room_id,
                 display_name,
                 x25519_pub,
+                mlkem_pub,
                 ed25519_pub,
             } => {
                 info!(peer_id = ?peer_conn.peer_id, ?room_id, %display_name, "JoinRoom");
@@ -167,6 +168,7 @@ impl SfuServer {
                     peer_id: peer_conn.peer_id,
                     display_name,
                     x25519_pub,
+                    mlkem_pub,
                     ed25519_pub,
                 };
 

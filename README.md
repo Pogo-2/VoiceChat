@@ -14,7 +14,7 @@ A **QUIC-based SFU (Selective Forwarding Unit)** with **true end-to-end encrypti
 
 - **QUIC transport** via [Quinn](https://github.com/quinn-rs/quinn) -- multiplexed, encrypted at the transport layer, with unreliable datagrams for media
 - **E2EE media encryption** -- ChaCha20-Poly1305 AEAD on every audio/video packet, keyed with per-sender symmetric keys that the server never sees
-- **Key exchange** -- X25519 Diffie-Hellman to seal sender keys per-recipient; Ed25519 identity keys for authentication
+- **Post-quantum key exchange** -- sender keys are sealed per-recipient with a **hybrid X25519 + ML-KEM-768** (FIPS 203) key exchange, so recorded calls stay private even against a future quantum computer; Ed25519 identity keys for authentication
 - **Key rotation** -- sender keys rotate on membership changes and periodically, for forward secrecy
 - **Desktop app** -- Tauri v2 with a React/TypeScript frontend
 
@@ -26,10 +26,10 @@ The server is a dumb relay. It validates room membership, forwards packets, and 
 
 Each participant generates:
 1. An **Ed25519** signing keypair (identity)
-2. An **X25519** keypair (key agreement)
+2. An **X25519** keypair and an **ML-KEM-768** keypair (hybrid key agreement)
 3. A rotating **sender key** (32-byte symmetric secret)
 
-When you join a call, you seal your sender key individually for each other participant using their X25519 public key (ephemeral DH + AEAD). They decrypt it with their private key. The server forwards the sealed blob but can't open it.
+When you join a call, you seal your sender key individually for each other participant with a **hybrid** key exchange: an ephemeral X25519 Diffie-Hellman *and* an ML-KEM-768 encapsulation to their public keys. Both shared secrets (plus every public value in the exchange) are hashed into one key, X-Wing style, which encrypts the sender key with ChaCha20-Poly1305. Recovering it means breaking **both** X25519 and ML-KEM, so traffic recorded today can't be decrypted later by a quantum computer ("harvest now, decrypt later"). Only this hybrid format is accepted, so a peer can't downgrade a seal to classical-only. The server forwards the sealed blob but can't open it.
 
 Every media packet is then encrypted with your sender key using ChaCha20-Poly1305, with the packet header as authenticated additional data (AAD). The nonce is derived deterministically from the header fields so it's never reused.
 
@@ -67,7 +67,7 @@ Domain (types only)  <--  Application (use cases + traits)  <--  Adapters (Quinn
 |-------|----------------|
 | **Domain** | `ControlMsg` enum, `MediaHeader`, `PeerId`, `RoomId`, `SenderKey` -- pure data, zero I/O |
 | **Application** | Use cases (`JoinRoom`, `KeyDistribute`, `SendMedia`, `ReceiveMedia`, etc.) that depend only on port traits |
-| **Adapters** | Quinn for QUIC, ChaCha20-Poly1305 + X25519 for crypto, jitter buffers for media |
+| **Adapters** | Quinn for QUIC, ChaCha20-Poly1305 + X25519 + ML-KEM-768 for crypto, jitter buffers for media |
 
 This means every use case is testable with mocks. The QUIC transport, the crypto backend, the media pipeline -- all swappable.
 
@@ -137,7 +137,7 @@ cargo test --workspace
 
 Tests cover:
 - CBOR control message serialization round-trip
-- X25519 sender key seal/unseal round-trip
+- Hybrid X25519 + ML-KEM-768 sender key seal/unseal: round trip, only the recipient can unseal, tampering with either half fails, classical-only and malformed seals are rejected
 - ChaCha20-Poly1305 media encrypt/decrypt with AAD
 
 ### Logging
