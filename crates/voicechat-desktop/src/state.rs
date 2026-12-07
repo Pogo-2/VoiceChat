@@ -96,9 +96,7 @@ pub async fn build_call_session(
         room_state.clone(),
         app_events.clone(),
     );
-    let our_peer_id = join_room
-        .execute(token, room_id, display_name)
-        .await?;
+    let our_peer_id = join_room.execute(token, room_id, display_name).await?;
 
     // Distribute initial sender key and store in shared holder
     let key_distribute = Arc::new(KeyDistributeUseCase::new(
@@ -142,11 +140,8 @@ pub async fn build_call_session(
     });
 
     // Bitrate adaptation controller (AIMD)
-    let bitrate_adapt = BitrateAdaptUseCase::new(
-        transport.clone(),
-        bitrate_target.clone(),
-        report_rx,
-    );
+    let bitrate_adapt =
+        BitrateAdaptUseCase::new(transport.clone(), bitrate_target.clone(), report_rx);
     tokio::spawn(async move {
         if let Err(e) = bitrate_adapt.run().await {
             tracing::error!("Bitrate adapter exited: {e}");

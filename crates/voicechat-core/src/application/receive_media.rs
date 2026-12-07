@@ -54,9 +54,7 @@ impl ReceiveMediaUseCase {
             })?;
 
         // Decrypt
-        let plaintext = self
-            .keystore
-            .decrypt_media(&secret, &header, ciphertext)?;
+        let plaintext = self.keystore.decrypt_media(&secret, &header, ciphertext)?;
 
         // Dispatch to playback
         match header.kind {

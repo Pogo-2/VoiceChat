@@ -1,7 +1,4 @@
-# Build and test on every push to master and every pull request.
-#
-# Formatting and clippy aren't enforced yet: the existing code has a few
-# lints to clean up first. Clippy runs and reports them, without failing.
+# Format, lint and test on every push to master and every pull request.
 #
 # Covers the core library and the relay server. The Tauri desktop app is
 # left out: building it on Linux needs WebKitGTK and the web UI, and its
@@ -26,13 +23,15 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: clippy
+          components: clippy, rustfmt
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Lint (reported, not enforced yet)
-        run: cargo clippy -p voicechat-core -p voicechat-server --all-targets
-        continue-on-error: true
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Lint
+        run: cargo clippy -p voicechat-core -p voicechat-server --all-targets -- -D warnings
 
       - name: Test
         run: cargo test -p voicechat-core -p voicechat-server

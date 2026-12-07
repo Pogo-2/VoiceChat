@@ -66,8 +66,8 @@ impl IdentityKeyPair {
         x25519_pub: &X25519PublicKey,
     ) -> KeyFingerprint {
         let mut hasher = Sha256::new();
-        hasher.update(&ed25519_pub.0);
-        hasher.update(&x25519_pub.0);
+        hasher.update(ed25519_pub.0);
+        hasher.update(x25519_pub.0);
         let result = hasher.finalize();
         KeyFingerprint(result.into())
     }

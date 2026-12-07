@@ -113,20 +113,14 @@ impl BitrateAdaptUseCase {
                 new_bitrate = ((current as f32) * DECREASE_FACTOR) as i32;
                 debug!(
                     rtt_ms,
-                    loss,
-                    current,
-                    new_bitrate,
-                    "Bitrate DECREASE (congestion)"
+                    loss, current, new_bitrate, "Bitrate DECREASE (congestion)"
                 );
             } else if rtt_ms < RTT_GOOD_MS && loss < LOSS_GOOD {
                 // Additive increase
                 new_bitrate = current + INCREASE_STEP;
                 debug!(
                     rtt_ms,
-                    loss,
-                    current,
-                    new_bitrate,
-                    "Bitrate INCREASE (good conditions)"
+                    loss, current, new_bitrate, "Bitrate INCREASE (good conditions)"
                 );
             } else {
                 // Hold steady

@@ -111,9 +111,7 @@ impl SfuServer {
         });
 
         // Wait for Auth + JoinRoom
-        let room_id = self
-            .handle_handshake(&peer_conn, &mut control_recv)
-            .await?;
+        let room_id = self.handle_handshake(&peer_conn, &mut control_recv).await?;
 
         // Spawn datagram forwarder for this peer
         let server = Arc::clone(self);
@@ -178,19 +176,20 @@ impl SfuServer {
                     .await;
 
                 // Send PeerList to the new peer (including their assigned PeerId)
-                self.send_control_msg(peer_conn, &ControlMsg::PeerList {
-                    your_peer_id: peer_conn.peer_id,
-                    peers: existing_peers,
-                })
+                self.send_control_msg(
+                    peer_conn,
+                    &ControlMsg::PeerList {
+                        your_peer_id: peer_conn.peer_id,
+                        peers: existing_peers,
+                    },
+                )
                 .await?;
 
                 // Notify existing peers
                 self.broadcast_to_room(
                     room_id,
                     peer_conn.peer_id,
-                    &ControlMsg::PeerJoined {
-                        peer: peer_info,
-                    },
+                    &ControlMsg::PeerJoined { peer: peer_info },
                 )
                 .await;
 
@@ -292,11 +291,7 @@ impl SfuServer {
         let mut room = room_lock.write().await;
 
         // Collect existing peer infos before inserting the new peer.
-        let existing: Vec<PeerInfo> = room
-            .peers
-            .values()
-            .map(|(_, info)| info.clone())
-            .collect();
+        let existing: Vec<PeerInfo> = room.peers.values().map(|(_, info)| info.clone()).collect();
 
         room.peers
             .insert(peer_conn.peer_id.0, (peer_conn, peer_info));
@@ -317,12 +312,7 @@ impl SfuServer {
         info!(?peer_id, ?room_id, "Peer removed from room");
     }
 
-    async fn broadcast_to_room(
-        &self,
-        room_id: RoomId,
-        exclude_peer: PeerId,
-        msg: &ControlMsg,
-    ) {
+    async fn broadcast_to_room(&self, room_id: RoomId, exclude_peer: PeerId, msg: &ControlMsg) {
         let rooms = self.rooms.read().await;
         if let Some(room_lock) = rooms.get(&room_id.0) {
             let room = room_lock.read().await;
@@ -336,12 +326,7 @@ impl SfuServer {
         }
     }
 
-    async fn send_to_peer_in_room(
-        &self,
-        room_id: RoomId,
-        target: PeerId,
-        msg: &ControlMsg,
-    ) {
+    async fn send_to_peer_in_room(&self, room_id: RoomId, target: PeerId, msg: &ControlMsg) {
         let rooms = self.rooms.read().await;
         if let Some(room_lock) = rooms.get(&room_id.0) {
             let room = room_lock.read().await;
@@ -368,11 +353,7 @@ impl SfuServer {
         self.codec.decode(&payload)
     }
 
-    async fn send_control_msg(
-        &self,
-        peer: &PeerConn,
-        msg: &ControlMsg,
-    ) -> anyhow::Result<()> {
+    async fn send_control_msg(&self, peer: &PeerConn, msg: &ControlMsg) -> anyhow::Result<()> {
         let payload = self.codec.encode(msg)?;
         let len = (payload.len() as u32).to_be_bytes();
 
@@ -389,9 +370,7 @@ impl SfuServer {
     fn generate_self_signed_config() -> anyhow::Result<(ServerConfig, Vec<u8>)> {
         let cert = rcgen::generate_simple_self_signed(vec!["localhost".into()])?;
         let cert_der = cert.cert.der().to_vec();
-        let key_der = rustls::pki_types::PrivatePkcs8KeyDer::from(
-            cert.key_pair.serialize_der(),
-        );
+        let key_der = rustls::pki_types::PrivatePkcs8KeyDer::from(cert.key_pair.serialize_der());
 
         let server_crypto = rustls::ServerConfig::builder()
             .with_no_client_auth()
@@ -401,9 +380,9 @@ impl SfuServer {
             )?;
 
         let mut transport_config = quinn::TransportConfig::default();
-        transport_config.max_idle_timeout(Some(
-            quinn::IdleTimeout::try_from(std::time::Duration::from_secs(30))?,
-        ));
+        transport_config.max_idle_timeout(Some(quinn::IdleTimeout::try_from(
+            std::time::Duration::from_secs(30),
+        )?));
         // Enable datagrams
         transport_config.datagram_receive_buffer_size(Some(65535));
 

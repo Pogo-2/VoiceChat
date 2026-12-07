@@ -41,12 +41,7 @@ impl PlayoutClock {
     /// Convert a sender's RTP-style timestamp to local microseconds.
     ///
     /// `clock_rate` is 48000 for audio or 90000 for video.
-    pub fn sender_ts_to_local_us(
-        &self,
-        peer_id: PeerId,
-        sender_ts: u32,
-        clock_rate: u32,
-    ) -> i64 {
+    pub fn sender_ts_to_local_us(&self, peer_id: PeerId, sender_ts: u32, clock_rate: u32) -> i64 {
         let sender_us = (sender_ts as i64) * 1_000_000 / (clock_rate as i64);
         let offsets = self.offsets.lock().unwrap();
         let offset = offsets.get(&peer_id.0).copied().unwrap_or(0);

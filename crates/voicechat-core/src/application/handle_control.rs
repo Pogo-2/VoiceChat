@@ -30,6 +30,8 @@ pub struct HandleControlUseCase {
 }
 
 impl HandleControlUseCase {
+    // A use case wired from its ports at startup; each argument is a distinct dependency.
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         transport: Arc<dyn Transport>,
         keystore: Arc<dyn E2eeKeystore>,
@@ -95,16 +97,25 @@ impl HandleControlUseCase {
                 ..
             } => {
                 // Find the entry sealed for us.
-                let our_entry = sealed_keys.iter().find(|e| e.recipient_id == self.our_peer_id);
+                let our_entry = sealed_keys
+                    .iter()
+                    .find(|e| e.recipient_id == self.our_peer_id);
                 if let Some(entry) = our_entry {
-                    match self.keystore.unseal_sender_secret(&entry.sealed_sender_secret) {
+                    match self
+                        .keystore
+                        .unseal_sender_secret(&entry.sealed_sender_secret)
+                    {
                         Ok(secret) => {
                             self.keystore
                                 .store_peer_sender_key(sender_id, sender_key_id, secret);
                             info!(?sender_id, ?sender_key_id, "Stored new sender key");
                         }
                         Err(e) => {
-                            warn!(?sender_id, ?sender_key_id, "Failed to unseal sender key: {e}");
+                            warn!(
+                                ?sender_id,
+                                ?sender_key_id,
+                                "Failed to unseal sender key: {e}"
+                            );
                         }
                     }
                 } else {
@@ -118,12 +129,20 @@ impl HandleControlUseCase {
                 sealed_keys,
                 ..
             } => {
-                let our_entry = sealed_keys.iter().find(|e| e.recipient_id == self.our_peer_id);
+                let our_entry = sealed_keys
+                    .iter()
+                    .find(|e| e.recipient_id == self.our_peer_id);
                 if let Some(entry) = our_entry {
-                    match self.keystore.unseal_sender_secret(&entry.sealed_sender_secret) {
+                    match self
+                        .keystore
+                        .unseal_sender_secret(&entry.sealed_sender_secret)
+                    {
                         Ok(secret) => {
-                            self.keystore
-                                .store_peer_sender_key(sender_id, new_sender_key_id, secret);
+                            self.keystore.store_peer_sender_key(
+                                sender_id,
+                                new_sender_key_id,
+                                secret,
+                            );
                             info!(?sender_id, ?new_sender_key_id, "Rotated sender key");
                         }
                         Err(e) => {
@@ -146,14 +165,16 @@ impl HandleControlUseCase {
                 ..
             } => {
                 if let Some(ref tx) = self.report_tx {
-                    let _ = tx
-                        .try_send(ReceiverReportData {
-                            loss_fraction,
-                            jitter_ms,
-                            buffer_depth,
-                        });
+                    let _ = tx.try_send(ReceiverReportData {
+                        loss_fraction,
+                        jitter_ms,
+                        buffer_depth,
+                    });
                 }
-                info!(loss_fraction, jitter_ms, buffer_depth, "Received ReceiverReport");
+                info!(
+                    loss_fraction,
+                    jitter_ms, buffer_depth, "Received ReceiverReport"
+                );
             }
 
             ControlMsg::StatsReport {
