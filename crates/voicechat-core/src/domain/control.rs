@@ -10,6 +10,27 @@ use super::identity::{
 };
 
 // ---------------------------------------------------------------------------
+// Framing
+// ---------------------------------------------------------------------------
+
+/// Largest control message accepted (encoded CBOR), in bytes. Each message is
+/// sent as a 4-byte big-endian length then the payload. Without a limit a peer
+/// could announce a length of up to 4 GiB and make the receiver allocate it.
+/// 1 MiB: the biggest real message is the PeerList a joining client gets,
+/// and each entry is up to about 2.6 KB encoded (mostly the 1,184-byte
+/// ML-KEM-768 public key, which CBOR writes as an array of small integers), so
+/// this fits a room of roughly 400 peers. See `a_hundred_peer_list_fits_the_limit`.
+pub const MAX_CONTROL_MSG_LEN: usize = 1024 * 1024;
+
+/// Check a control message's announced length before allocating for it.
+pub fn check_control_len(len: usize) -> anyhow::Result<()> {
+    if len > MAX_CONTROL_MSG_LEN {
+        anyhow::bail!("Control message too large: {len} bytes (limit {MAX_CONTROL_MSG_LEN})");
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
 // Envelope
 // ---------------------------------------------------------------------------
 
@@ -137,5 +158,49 @@ impl ControlMsg {
             Self::StatsReport { .. } => 0x40,
             Self::ReceiverReport { .. } => 0x41,
         }
+    }
+}
+
+#[cfg(test)]
+mod framing_tests {
+    use super::*;
+
+    #[test]
+    fn rejects_oversized_control_messages() {
+        assert!(check_control_len(0).is_ok());
+        assert!(check_control_len(MAX_CONTROL_MSG_LEN).is_ok());
+        assert!(check_control_len(MAX_CONTROL_MSG_LEN + 1).is_err());
+        assert!(check_control_len(u32::MAX as usize).is_err());
+    }
+
+    /// The limit must leave room for a big room's PeerList. Worst case: every
+    /// key byte >= 24 (CBOR encodes those in two bytes) and long names.
+    #[test]
+    fn a_hundred_peer_list_fits_the_limit() {
+        // (At 256 KiB, this failed: 100 peers encode to about 262,600 bytes.)
+        let peer = |i: u64| PeerInfo {
+            peer_id: PeerId(i),
+            display_name: "x".repeat(64),
+            x25519_pub: X25519PublicKey([0xAB; 32]),
+            mlkem_pub: MlKemPublicKey(vec![0xAB; 1184]),
+            ed25519_pub: Ed25519PublicKey([0xAB; 32]),
+        };
+        let one = serde_cbor::to_vec(&ControlMsg::PeerList {
+            your_peer_id: PeerId(0),
+            peers: vec![peer(1)],
+        })
+        .unwrap()
+        .len();
+        let hundred = serde_cbor::to_vec(&ControlMsg::PeerList {
+            your_peer_id: PeerId(0),
+            peers: (1..=100).map(peer).collect(),
+        })
+        .unwrap()
+        .len();
+        println!("PeerList: 1 peer = {one} bytes, 100 peers = {hundred} bytes");
+        assert!(
+            check_control_len(hundred).is_ok(),
+            "100 peers = {hundred} bytes"
+        );
     }
 }

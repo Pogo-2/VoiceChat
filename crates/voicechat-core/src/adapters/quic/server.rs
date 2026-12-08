@@ -346,6 +346,8 @@ impl SfuServer {
         let mut len_buf = [0u8; 4];
         recv.read_exact(&mut len_buf).await?;
         let len = u32::from_be_bytes(len_buf) as usize;
+        // Refuse absurd lengths before allocating (a peer controls this value).
+        crate::domain::control::check_control_len(len)?;
 
         let mut payload = vec![0u8; len];
         recv.read_exact(&mut payload).await?;
@@ -355,6 +357,7 @@ impl SfuServer {
 
     async fn send_control_msg(&self, peer: &PeerConn, msg: &ControlMsg) -> anyhow::Result<()> {
         let payload = self.codec.encode(msg)?;
+        crate::domain::control::check_control_len(payload.len())?;
         let len = (payload.len() as u32).to_be_bytes();
 
         let mut send = peer.control_send.lock().await;
