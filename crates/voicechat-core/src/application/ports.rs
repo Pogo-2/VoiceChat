@@ -7,8 +7,8 @@ use bytes::Bytes;
 
 use crate::domain::control::ControlMsg;
 use crate::domain::identity::{
-    Ed25519PublicKey, KeyFingerprint, PeerId, PeerInfo, SenderKeyId, SenderSecret,
-    MlKemPublicKey, X25519PublicKey,
+    Ed25519PublicKey, KeyFingerprint, MlKemPublicKey, PeerId, PeerInfo, SenderKeyId, SenderSecret,
+    X25519PublicKey,
 };
 use crate::domain::media::MediaHeader;
 
@@ -91,19 +91,10 @@ pub trait E2eeKeystore: Send + Sync {
     fn unseal_sender_secret(&self, sealed: &[u8]) -> anyhow::Result<SenderSecret>;
 
     /// Store a received sender key for a remote peer.
-    fn store_peer_sender_key(
-        &self,
-        peer_id: PeerId,
-        key_id: SenderKeyId,
-        secret: SenderSecret,
-    );
+    fn store_peer_sender_key(&self, peer_id: PeerId, key_id: SenderKeyId, secret: SenderSecret);
 
     /// Retrieve the sender key for a remote peer (supports keeping last K keys).
-    fn get_peer_sender_key(
-        &self,
-        peer_id: PeerId,
-        key_id: SenderKeyId,
-    ) -> Option<SenderSecret>;
+    fn get_peer_sender_key(&self, peer_id: PeerId, key_id: SenderKeyId) -> Option<SenderSecret>;
 
     // -- Media AEAD --
 
@@ -170,6 +161,9 @@ pub trait MediaPlayback: Send + Sync {
     ) -> anyhow::Result<()>;
 
     /// Push a decrypted video chunk for reassembly and playout.
+    // One argument per header field of a video chunk; grouping them would only
+    // move the same list into a struct.
+    #[allow(clippy::too_many_arguments)]
     async fn push_video(
         &self,
         peer_id: PeerId,

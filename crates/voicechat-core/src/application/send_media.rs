@@ -1,7 +1,7 @@
 //! SendMedia use case — captures, encrypts, and sends media datagrams.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU16, Ordering};
+use std::sync::Arc;
 
 use bytes::Bytes;
 use tracing::trace;
@@ -82,20 +82,24 @@ impl SendMediaUseCase {
                 nonce_salt,
             };
 
-            let ciphertext =
-                self.keystore
-                    .encrypt_media(sender_secret, &header, &frame.data)?;
+            let ciphertext = self
+                .keystore
+                .encrypt_media(sender_secret, &header, &frame.data)?;
 
             // Build final datagram: header bytes + ciphertext_len(u16) + ciphertext
             let mut datagram = header.to_bytes();
             datagram.extend_from_slice(&(ciphertext.len() as u16).to_be_bytes());
             datagram.extend_from_slice(&ciphertext);
 
-            self.transport
-                .send_datagram(Bytes::from(datagram))
-                .await?;
+            self.transport.send_datagram(Bytes::from(datagram)).await?;
 
-            trace!(?kind, seq, ts = frame.timestamp, ct_len = ciphertext.len(), "Sent media");
+            trace!(
+                ?kind,
+                seq,
+                ts = frame.timestamp,
+                ct_len = ciphertext.len(),
+                "Sent media"
+            );
         }
     }
 }

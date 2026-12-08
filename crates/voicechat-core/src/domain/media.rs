@@ -65,8 +65,7 @@ pub struct MediaHeader {
 }
 
 /// Fixed size of the serialized header in bytes (no ciphertext length yet).
-pub const MEDIA_HEADER_SIZE: usize =
-    2  // magic
+pub const MEDIA_HEADER_SIZE: usize = 2  // magic
     + 1  // version
     + 8  // room_id
     + 8  // sender_id
@@ -76,7 +75,7 @@ pub const MEDIA_HEADER_SIZE: usize =
     + 4  // timestamp
     + 4  // sender_key_id
     + 2; // nonce_salt
-    // = 36 bytes
+         // = 36 bytes
 
 impl MediaHeader {
     /// Serialize the header to bytes (big-endian, fixed layout).
@@ -121,8 +120,7 @@ impl MediaHeader {
         ));
         cursor += 8;
 
-        let kind = MediaKind::try_from(data[cursor])
-            .map_err(MediaParseError::UnknownKind)?;
+        let kind = MediaKind::try_from(data[cursor]).map_err(MediaParseError::UnknownKind)?;
         cursor += 1;
 
         let ssrc = u32::from_be_bytes(data[cursor..cursor + 4].try_into().unwrap());

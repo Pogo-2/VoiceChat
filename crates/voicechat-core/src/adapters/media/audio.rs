@@ -137,9 +137,7 @@ fn find_input_device(device_id: Option<&str>) -> anyhow::Result<cpal::Device> {
     // the system default.  We match by name because the WASAPI "default"
     // virtual endpoint can have a different ID than the actual hardware device.
     #[allow(deprecated)]
-    let default_name = host
-        .default_input_device()
-        .and_then(|d| d.name().ok());
+    let default_name = host.default_input_device().and_then(|d| d.name().ok());
 
     if let Some(ref target_name) = default_name {
         if let Ok(iter) = host.input_devices() {
@@ -255,11 +253,8 @@ impl CpalAudioCapture {
         )?;
         stream.play()?;
 
-        let mut encoder = OpusEncoder::new(
-            OpusSampleRate::Hz48000,
-            Channels::Mono,
-            Application::Voip,
-        )?;
+        let mut encoder =
+            OpusEncoder::new(OpusSampleRate::Hz48000, Channels::Mono, Application::Voip)?;
         let _ = encoder.set_bitrate(audiopus::Bitrate::BitsPerSecond(OPUS_BITRATE));
         // Tell Opus the input is voice — enables built-in voice-specific optimisations.
         let _ = encoder.set_signal(audiopus::Signal::Voice);
@@ -404,6 +399,12 @@ impl SilenceCaptureSource {
             timestamp: 0,
             frame_ticks: AUDIO_FRAME_TICKS,
         }
+    }
+}
+
+impl Default for SilenceCaptureSource {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -843,19 +844,17 @@ impl CpalAudioPlayback {
         }
     }
 
-    fn get_or_create_buffer<'a>(
-        buffers: &'a mut BTreeMap<(u64, u32), AudioJitterBuffer>,
+    fn get_or_create_buffer(
+        buffers: &mut BTreeMap<(u64, u32), AudioJitterBuffer>,
         peer_id: PeerId,
         ssrc: u32,
         max_frames: usize,
-    ) -> &'a mut AudioJitterBuffer {
-        buffers
-            .entry((peer_id.0, ssrc))
-            .or_insert_with(|| {
-                // min_depth=3 → buffer 60 ms before starting playout,
-                // enough to absorb typical LAN / localhost jitter.
-                AudioJitterBuffer::new(max_frames, 3)
-            })
+    ) -> &mut AudioJitterBuffer {
+        buffers.entry((peer_id.0, ssrc)).or_insert_with(|| {
+            // min_depth=3 → buffer 60 ms before starting playout,
+            // enough to absorb typical LAN / localhost jitter.
+            AudioJitterBuffer::new(max_frames, 3)
+        })
     }
 }
 
@@ -871,13 +870,21 @@ impl MediaPlayback for CpalAudioPlayback {
     ) -> anyhow::Result<()> {
         let mut buffers = self.buffers.lock().await;
         let is_new_peer = !buffers.contains_key(&(peer_id.0, ssrc));
-        let buf =
-            Self::get_or_create_buffer(&mut buffers, peer_id, ssrc, self.max_buffer_frames);
+        let buf = Self::get_or_create_buffer(&mut buffers, peer_id, ssrc, self.max_buffer_frames);
         buf.insert(seq, opus_frame.to_vec());
         if is_new_peer {
-            info!(?peer_id, ssrc, "New audio stream started (first frame received)");
+            info!(
+                ?peer_id,
+                ssrc, "New audio stream started (first frame received)"
+            );
         }
-        trace!(?peer_id, ssrc, seq, len = opus_frame.len(), "Buffered audio frame");
+        trace!(
+            ?peer_id,
+            ssrc,
+            seq,
+            len = opus_frame.len(),
+            "Buffered audio frame"
+        );
         Ok(())
     }
 

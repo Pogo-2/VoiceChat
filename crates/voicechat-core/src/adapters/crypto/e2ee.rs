@@ -214,12 +214,7 @@ impl E2eeKeystore for InMemoryE2eeKeystore {
         Ok(SenderSecret(secret))
     }
 
-    fn store_peer_sender_key(
-        &self,
-        peer_id: PeerId,
-        key_id: SenderKeyId,
-        secret: SenderSecret,
-    ) {
+    fn store_peer_sender_key(&self, peer_id: PeerId, key_id: SenderKeyId, secret: SenderSecret) {
         let mut keys = self.peer_keys.lock().unwrap();
         keys.insert((peer_id.0, key_id.0), secret);
 
@@ -238,11 +233,7 @@ impl E2eeKeystore for InMemoryE2eeKeystore {
         }
     }
 
-    fn get_peer_sender_key(
-        &self,
-        peer_id: PeerId,
-        key_id: SenderKeyId,
-    ) -> Option<SenderSecret> {
+    fn get_peer_sender_key(&self, peer_id: PeerId, key_id: SenderKeyId) -> Option<SenderSecret> {
         let keys = self.peer_keys.lock().unwrap();
         keys.get(&(peer_id.0, key_id.0)).cloned()
     }
@@ -340,7 +331,11 @@ mod tests {
         let (_key_id, secret) = alice_store.generate_sender_key();
 
         let sealed = alice_store
-            .seal_sender_secret(&bob_store.our_x25519_pub(), &bob_store.our_mlkem_pub(), &secret)
+            .seal_sender_secret(
+                &bob_store.our_x25519_pub(),
+                &bob_store.our_mlkem_pub(),
+                &secret,
+            )
             .unwrap();
         assert_eq!(sealed.len(), SEALED_LEN);
         assert_eq!(sealed[0], SEAL_VERSION);
@@ -391,7 +386,9 @@ mod tests {
         let mut wrong_version = sealed.clone();
         wrong_version[0] = 1;
         assert!(bob.unseal_sender_secret(&wrong_version).is_err());
-        assert!(bob.unseal_sender_secret(&sealed[..sealed.len() - 1]).is_err());
+        assert!(bob
+            .unseal_sender_secret(&sealed[..sealed.len() - 1])
+            .is_err());
     }
 
     #[test]

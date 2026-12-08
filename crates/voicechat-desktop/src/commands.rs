@@ -77,9 +77,7 @@ pub async fn start_call(
 
 /// Leave the current call.
 #[tauri::command]
-pub async fn end_call(
-    state: tauri::State<'_, AppState>,
-) -> Result<(), String> {
+pub async fn end_call(state: tauri::State<'_, AppState>) -> Result<(), String> {
     info!("end_call invoked");
     let mut guard = state.session.lock().await;
     // Actively close the QUIC connection so the server is notified immediately.
@@ -94,9 +92,7 @@ pub async fn end_call(
 
 /// Get the list of peers in the current room.
 #[tauri::command]
-pub async fn get_peers(
-    state: tauri::State<'_, AppState>,
-) -> Result<Vec<PeerEntry>, String> {
+pub async fn get_peers(state: tauri::State<'_, AppState>) -> Result<Vec<PeerEntry>, String> {
     let guard = state.session.lock().await;
     match guard.as_ref() {
         Some(session) => {
@@ -117,10 +113,7 @@ pub async fn get_peers(
 
 /// Set the microphone mute state.
 #[tauri::command]
-pub async fn set_muted(
-    state: tauri::State<'_, AppState>,
-    muted: bool,
-) -> Result<bool, String> {
+pub async fn set_muted(state: tauri::State<'_, AppState>, muted: bool) -> Result<bool, String> {
     let guard = state.session.lock().await;
     match guard.as_ref() {
         Some(session) => {

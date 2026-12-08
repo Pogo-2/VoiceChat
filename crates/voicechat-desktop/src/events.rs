@@ -55,12 +55,9 @@ impl AppEvents for TauriAppEvents {
     }
 
     async fn emit_peer_left(&self, peer_id: PeerId) {
-        let _ = self.app_handle.emit(
-            "peer-left",
-            PeerLeftPayload {
-                peer_id: peer_id.0,
-            },
-        );
+        let _ = self
+            .app_handle
+            .emit("peer-left", PeerLeftPayload { peer_id: peer_id.0 });
     }
 
     async fn emit_stats(&self, rtt_ms: u32, loss: f32, jitter_ms: f32) {

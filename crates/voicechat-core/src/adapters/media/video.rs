@@ -42,13 +42,12 @@ impl VideoCaptureSource {
         encoded: &[u8],
         max_chunk_payload: usize,
     ) -> Vec<CapturedFrame> {
-        let chunk_count = ((encoded.len() + max_chunk_payload - 1) / max_chunk_payload).max(1);
+        let chunk_count = encoded.len().div_ceil(max_chunk_payload).max(1);
         let mut chunks = Vec::with_capacity(chunk_count);
 
         for (i, chunk_data) in encoded.chunks(max_chunk_payload).enumerate() {
             // Build the inner plaintext: frame_id(4) + chunk_index(2) + chunk_count(2) + is_keyframe(1) + data
-            let mut payload =
-                Vec::with_capacity(4 + 2 + 2 + 1 + chunk_data.len());
+            let mut payload = Vec::with_capacity(4 + 2 + 2 + 1 + chunk_data.len());
             payload.extend_from_slice(&frame_id.to_be_bytes());
             payload.extend_from_slice(&(i as u16).to_be_bytes());
             payload.extend_from_slice(&(chunk_count as u16).to_be_bytes());
@@ -80,13 +79,11 @@ impl MediaCapture for VideoCaptureSource {
         tokio::time::sleep(interval).await;
 
         // Generate a dummy frame (in real impl: capture + encode).
-        let is_keyframe = self.frame_id % 30 == 0; // keyframe every ~2 seconds at 15fps
+        let is_keyframe = self.frame_id.is_multiple_of(30); // keyframe every ~2 seconds at 15fps
         let dummy_encoded = vec![0u8; 800]; // ~800 bytes dummy
 
         let ts = self.timestamp;
-        self.timestamp = self
-            .timestamp
-            .wrapping_add(self.clock_rate / self.fps);
+        self.timestamp = self.timestamp.wrapping_add(self.clock_rate / self.fps);
         let fid = self.frame_id;
         self.frame_id += 1;
 
@@ -175,8 +172,8 @@ impl VideoJitterBuffer {
             chunks: BTreeMap::new(),
         });
 
-        if !frame.chunks.contains_key(&chunk_index) {
-            frame.chunks.insert(chunk_index, encoded_bytes.to_vec());
+        if let std::collections::btree_map::Entry::Vacant(e) = frame.chunks.entry(chunk_index) {
+            e.insert(encoded_bytes.to_vec());
             frame.chunks_received += 1;
         }
 

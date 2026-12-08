@@ -75,7 +75,10 @@ impl JoinRoomUseCase {
         let our_peer_id = loop {
             let msg = self.transport.recv_control().await?;
             match msg {
-                ControlMsg::PeerList { your_peer_id, peers } => {
+                ControlMsg::PeerList {
+                    your_peer_id,
+                    peers,
+                } => {
                     info!(?your_peer_id, count = peers.len(), "Received PeerList");
                     for peer in peers {
                         self.app_events.emit_peer_joined(&peer).await;
