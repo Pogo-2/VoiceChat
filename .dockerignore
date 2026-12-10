@@ -1,0 +1,6 @@
+# Keep the build context small: only Cargo.toml, Cargo.lock and crates/ are used.
+target
+**/node_modules
+**/dist
+.git
+relay-identity
