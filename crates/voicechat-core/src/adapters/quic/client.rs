@@ -9,7 +9,7 @@ use async_trait::async_trait;
 use bytes::Bytes;
 use quinn::{ClientConfig, Connection, Endpoint, RecvStream, SendStream};
 use tokio::sync::Mutex;
-use tracing::info;
+use tracing::{info, warn};
 
 use crate::application::ports::{ControlCodec, Transport};
 use crate::domain::control::ControlMsg;
@@ -29,20 +29,40 @@ pub struct QuicClientTransport {
 }
 
 impl QuicClientTransport {
-    /// Connect to a server and open the control stream.
+    /// Connect to a server and open the control stream, accepting any server
+    /// certificate (development only; see `connect_pinned`).
     pub async fn connect(
         server_addr: std::net::SocketAddr,
         server_name: &str,
     ) -> anyhow::Result<Arc<Self>> {
+        Self::connect_pinned(server_addr, server_name, None).await
+    }
+
+    /// Connect to a server and open the control stream. With `pin` (the
+    /// SHA-256 fingerprint the relay logs at startup), only that certificate
+    /// is accepted; without it, any certificate is (development only).
+    pub async fn connect_pinned(
+        server_addr: std::net::SocketAddr,
+        server_name: &str,
+        pin: Option<[u8; 32]>,
+    ) -> anyhow::Result<Arc<Self>> {
         // Build client endpoint (0.0.0.0:0 for ephemeral port)
         let mut endpoint = Endpoint::client("0.0.0.0:0".parse()?)?;
 
-        // For the prototype, accept any server certificate (dangerous — dev only).
         // Post-quantum hybrid key exchange first (see pq_kx); TLS 1.3 only, as QUIC requires.
-        let crypto = rustls::ClientConfig::builder_with_provider(super::pq_kx::provider())
+        let provider = super::pq_kx::provider();
+        let verifier: Arc<dyn rustls::client::danger::ServerCertVerifier> = match pin {
+            // Only the relay's own certificate (see pinning).
+            Some(pin) => Arc::new(super::pinning::PinnedRelay::new(pin, provider.clone())),
+            None => {
+                warn!("No relay fingerprint given: accepting any server certificate (development only)");
+                Arc::new(SkipServerVerification)
+            }
+        };
+        let crypto = rustls::ClientConfig::builder_with_provider(provider)
             .with_protocol_versions(&[&rustls::version::TLS13])?
             .dangerous()
-            .with_custom_certificate_verifier(Arc::new(SkipServerVerification))
+            .with_custom_certificate_verifier(verifier)
             .with_no_client_auth();
 
         let client_config = ClientConfig::new(Arc::new(
