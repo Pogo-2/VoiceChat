@@ -25,3 +25,6 @@ Desktop.ini
 .env.*
 *.pem
 *.key
+
+# The relay's TLS certificate and private key (VOICECHAT_RELAY_DIR)
+relay-identity/
