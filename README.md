@@ -115,6 +115,17 @@ cargo run -p voicechat-server
 ```
 
 Listens on `0.0.0.0:4433` by default. It generates a self-signed TLS cert on startup (dev only).
+Set `VOICECHAT_BIND` to listen elsewhere, for example `VOICECHAT_BIND=127.0.0.1:5000`.
+
+### Run the server in Docker
+
+```bash
+docker build -t voicechat-relay .
+docker run --rm --init -p 4433:4433/udp voicechat-relay
+# or: docker compose up --build
+```
+
+QUIC runs over **UDP**, so the port has to be published with `/udp`; a plain `-p 4433:4433` publishes TCP only and clients will time out. The image is two-stage (Rust builder, then `debian:bookworm-slim` with just `libopus0` and `libasound2`), about 125 MB, and runs as a non-root `relay` user.
 
 ### Run the desktop app
 
