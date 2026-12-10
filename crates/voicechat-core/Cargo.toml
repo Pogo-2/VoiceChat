@@ -7,7 +7,6 @@ edition = "2021"
 # Async runtime
 tokio = { version = "1", features = ["full"] }
 tokio-util = "0.7"
-futures = "0.3"
 
 # QUIC (use ring crypto backend to avoid aws-lc-sys C compilation)
 quinn = { version = "0.11", default-features = false, features = ["platform-verifier", "rustls-ring", "runtime-tokio", "log"] }
@@ -32,7 +31,6 @@ rand = "0.8"
 
 # Logging
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 # Error handling
 thiserror = "2"
