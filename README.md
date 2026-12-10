@@ -12,7 +12,7 @@ The relay server sees routing headers (who's in which room, packet ordering) and
 
 A **QUIC-based SFU (Selective Forwarding Unit)** with **true end-to-end encryption**, written in Rust with a Tauri + React desktop frontend.
 
-- **QUIC transport** via [Quinn](https://github.com/quinn-rs/quinn) -- multiplexed, encrypted at the transport layer, with unreliable datagrams for media
+- **QUIC transport** via [Quinn](https://github.com/quinn-rs/quinn) -- multiplexed, encrypted at the transport layer, with unreliable datagrams for media. The TLS handshake uses the **post-quantum hybrid `X25519MLKEM768`** key exchange (the group browsers and Cloudflare use), implemented in pure Rust in `adapters/quic/pq_kx.rs`, with plain X25519 as a fallback
 - **E2EE media encryption** -- ChaCha20-Poly1305 AEAD on every audio/video packet, keyed with per-sender symmetric keys that the server never sees
 - **Post-quantum key exchange** -- sender keys are sealed per-recipient with a **hybrid X25519 + ML-KEM-768** (FIPS 203) key exchange, so recorded calls stay private even against a future quantum computer; Ed25519 identity keys for authentication
 - **Key rotation** -- sender keys rotate on membership changes and periodically, for forward secrecy

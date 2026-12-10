@@ -375,7 +375,9 @@ impl SfuServer {
         let cert_der = cert.cert.der().to_vec();
         let key_der = rustls::pki_types::PrivatePkcs8KeyDer::from(cert.key_pair.serialize_der());
 
-        let server_crypto = rustls::ServerConfig::builder()
+        // Post-quantum hybrid key exchange first (see pq_kx); TLS 1.3 only, as QUIC requires.
+        let server_crypto = rustls::ServerConfig::builder_with_provider(super::pq_kx::provider())
+            .with_protocol_versions(&[&rustls::version::TLS13])?
             .with_no_client_auth()
             .with_single_cert(
                 vec![rustls::pki_types::CertificateDer::from(cert_der.clone())],
@@ -395,5 +397,29 @@ impl SfuServer {
         server_config.transport_config(Arc::new(transport_config));
 
         Ok((server_config, cert_der))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The relay and the client complete a real QUIC handshake over loopback
+    /// with the post-quantum key exchange offered first. Its 1,216-byte key
+    /// share makes the ClientHello span several Initial packets, which QUIC
+    /// has to reassemble.
+    #[tokio::test]
+    async fn client_connects_to_the_relay_over_pq_tls() {
+        let server = Arc::new(SfuServer::new("127.0.0.1:0".parse().unwrap()).unwrap());
+        let addr = server.endpoint.local_addr().unwrap();
+        tokio::spawn(Arc::clone(&server).run());
+
+        let client = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            crate::adapters::quic::client::QuicClientTransport::connect(addr, "localhost"),
+        )
+        .await
+        .expect("handshake timed out");
+        assert!(client.is_ok(), "connect failed: {:?}", client.err());
     }
 }
