@@ -58,9 +58,19 @@ pub struct SfuServer {
 }
 
 impl SfuServer {
-    /// Create and bind the server.
+    /// Create and bind the server with a fresh certificate (a new fingerprint
+    /// every start; see `with_identity` for one clients can pin).
     pub fn new(bind_addr: SocketAddr) -> anyhow::Result<Self> {
-        let (server_config, _cert_der) = Self::generate_self_signed_config()?;
+        Self::with_identity(bind_addr, super::pinning::RelayIdentity::generate()?)
+    }
+
+    /// Create and bind the server with a given TLS identity, for example one
+    /// from `RelayIdentity::load_or_create`, so its fingerprint stays stable.
+    pub fn with_identity(
+        bind_addr: SocketAddr,
+        identity: super::pinning::RelayIdentity,
+    ) -> anyhow::Result<Self> {
+        let server_config = Self::server_config(identity)?;
         let endpoint = Endpoint::server(server_config, bind_addr)?;
         info!(%bind_addr, "SFU server listening");
 
@@ -370,10 +380,9 @@ impl SfuServer {
     // Self-signed TLS config (dev only)
     // -----------------------------------------------------------------------
 
-    fn generate_self_signed_config() -> anyhow::Result<(ServerConfig, Vec<u8>)> {
-        let cert = rcgen::generate_simple_self_signed(vec!["localhost".into()])?;
-        let cert_der = cert.cert.der().to_vec();
-        let key_der = rustls::pki_types::PrivatePkcs8KeyDer::from(cert.key_pair.serialize_der());
+    fn server_config(identity: super::pinning::RelayIdentity) -> anyhow::Result<ServerConfig> {
+        let cert_der = identity.cert_der;
+        let key_der = rustls::pki_types::PrivatePkcs8KeyDer::from(identity.key_der);
 
         // Post-quantum hybrid key exchange first (see pq_kx); TLS 1.3 only, as QUIC requires.
         let server_crypto = rustls::ServerConfig::builder_with_provider(super::pq_kx::provider())
@@ -396,7 +405,7 @@ impl SfuServer {
         ));
         server_config.transport_config(Arc::new(transport_config));
 
-        Ok((server_config, cert_der))
+        Ok(server_config)
     }
 }
 
@@ -421,5 +430,41 @@ mod tests {
         .await
         .expect("handshake timed out");
         assert!(client.is_ok(), "connect failed: {:?}", client.err());
+    }
+
+    /// With the relay's fingerprint pinned, the client connects to that relay
+    /// and refuses any other certificate (issue #6).
+    #[tokio::test]
+    async fn a_pinned_client_accepts_only_its_relay() {
+        use crate::adapters::quic::client::QuicClientTransport;
+        use crate::adapters::quic::pinning::{fingerprint, RelayIdentity};
+
+        let identity = RelayIdentity::generate().unwrap();
+        let pin = fingerprint(&identity.cert_der);
+        let server =
+            Arc::new(SfuServer::with_identity("127.0.0.1:0".parse().unwrap(), identity).unwrap());
+        let addr = server.endpoint.local_addr().unwrap();
+        tokio::spawn(Arc::clone(&server).run());
+        let within = |f| tokio::time::timeout(std::time::Duration::from_secs(10), f);
+
+        let right = within(QuicClientTransport::connect_pinned(
+            addr,
+            "localhost",
+            Some(pin),
+        ))
+        .await
+        .expect("timed out");
+        assert!(right.is_ok(), "pinned connect failed: {:?}", right.err());
+
+        let mut wrong_pin = pin;
+        wrong_pin[0] ^= 0xff;
+        let wrong = within(QuicClientTransport::connect_pinned(
+            addr,
+            "localhost",
+            Some(wrong_pin),
+        ))
+        .await
+        .expect("timed out");
+        assert!(wrong.is_err(), "a different certificate must be refused");
     }
 }

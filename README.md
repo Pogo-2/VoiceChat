@@ -114,7 +114,15 @@ cargo build --workspace
 cargo run -p voicechat-server
 ```
 
-Listens on `0.0.0.0:4433` by default. It generates a self-signed TLS cert on startup (dev only).
+Listens on `0.0.0.0:4433` by default. On first start it creates a self-signed TLS certificate in `relay-identity/` (or `VOICECHAT_RELAY_DIR`) and reuses it after that, so its fingerprint stays the same. It logs the fingerprint at startup:
+
+```
+Relay certificate (in relay-identity/). Clients pin it with VOICECHAT_RELAY_FINGERPRINT=711a3f…
+```
+
+Keep `relay-identity/` private: it holds the relay's private key (it's gitignored).
+
+Give that fingerprint to clients as `VOICECHAT_RELAY_FINGERPRINT` and they'll refuse any other relay certificate, so nobody on the network can pose as your relay and hand out their own public keys. Without it, clients accept any certificate and log a warning (fine for local development only).
 
 ### Run the desktop app
 
@@ -172,7 +180,8 @@ This is a working prototype. The plumbing is all there -- QUIC transport, E2EE k
 - [ ] Safety number / fingerprint verification UI
 - [ ] Bitrate adaptation from QUIC RTT + receiver reports
 - [ ] Mute/unmute and device selection
-- [ ] Proper certificate handling (replace dev self-signed certs)
+- [x] Certificate pinning for the relay (`VOICECHAT_RELAY_FINGERPRINT`)
+- [ ] Ship the fingerprint with the app (config file or UI) instead of an environment variable
 
 ---
 

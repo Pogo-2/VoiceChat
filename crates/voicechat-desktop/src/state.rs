@@ -85,9 +85,16 @@ pub async fn build_call_session(
     let keystore: Arc<dyn E2eeKeystore> = Arc::new(InMemoryE2eeKeystore::new(identity));
     let room_state: Arc<dyn RoomState> = Arc::new(InMemoryRoomState::new());
 
-    // Connect
+    // Connect. With VOICECHAT_RELAY_FINGERPRINT set (the relay logs it at
+    // startup), only that relay's certificate is accepted.
+    let pin = match std::env::var("VOICECHAT_RELAY_FINGERPRINT") {
+        Ok(fp) => Some(voicechat_core::adapters::quic::pinning::parse_fingerprint(
+            &fp,
+        )?),
+        Err(_) => None,
+    };
     let transport: Arc<dyn Transport> =
-        QuicClientTransport::connect(server_addr, "localhost").await?;
+        QuicClientTransport::connect_pinned(server_addr, "localhost", pin).await?;
 
     // Join room — the server assigns our PeerId
     let join_room = JoinRoomUseCase::new(
