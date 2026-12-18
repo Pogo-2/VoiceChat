@@ -38,7 +38,9 @@ impl QuicClientTransport {
         let mut endpoint = Endpoint::client("0.0.0.0:0".parse()?)?;
 
         // For the prototype, accept any server certificate (dangerous — dev only).
-        let crypto = rustls::ClientConfig::builder()
+        // Post-quantum hybrid key exchange first (see pq_kx); TLS 1.3 only, as QUIC requires.
+        let crypto = rustls::ClientConfig::builder_with_provider(super::pq_kx::provider())
+            .with_protocol_versions(&[&rustls::version::TLS13])?
             .dangerous()
             .with_custom_certificate_verifier(Arc::new(SkipServerVerification))
             .with_no_client_auth();
