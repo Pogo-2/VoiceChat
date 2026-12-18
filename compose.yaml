@@ -1,0 +1,10 @@
+# docker compose up --build
+services:
+  relay:
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "4433:4433/udp"
+    environment:
+      RUST_LOG: info
